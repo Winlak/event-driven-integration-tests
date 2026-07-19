@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/schemas/order-created.json",
+  "title": "OrderCreated v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "event_type", "correlation_id", "occurred_at", "version", "data"],
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": { "const": "OrderCreated" },
+    "correlation_id": { "type": "string", "format": "uuid" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "version": { "const": 1 },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order_id", "amount", "currency", "payment_token"],
+      "properties": {
+        "order_id": { "type": "string", "format": "uuid" },
+        "amount": { "type": "number", "exclusiveMinimum": 0 },
+        "currency": { "enum": ["RUB", "USD"] },
+        "payment_token": { "type": "string", "minLength": 8, "maxLength": 128 }
+      }
+    }
+  }
+}
+

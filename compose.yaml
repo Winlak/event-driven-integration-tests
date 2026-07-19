@@ -1,0 +1,107 @@
+name: event-driven-integration-tests
+
+x-service-env: &service-env
+  APP_ENV: docker
+  DATABASE_DSN: postgresql://orders:orders@postgres:5432/orders
+  KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+  ASYNC_TIMEOUT_SECONDS: "15"
+  POLL_INTERVAL_SECONDS: "0.2"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: orders
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U orders -d orders"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "55432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+  redpanda:
+    image: redpandadata/redpanda:v24.3.6
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp
+      - "1"
+      - --memory
+      - 512M
+      - --reserve-memory
+      - "0M"
+      - --node-id
+      - "0"
+      - --check=false
+      - --kafka-addr
+      - internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr
+      - internal://redpanda:9092,external://localhost:19092
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health --api-urls=localhost:9644 --exit-when-healthy"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+    ports:
+      - "9092:9092"
+      - "19092:19092"
+      - "9644:9644"
+
+  api:
+    build: .
+    command: uvicorn services.api:app --host 0.0.0.0 --port 8000
+    environment: *service-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redpanda:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://localhost:8000/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    ports:
+      - "18000:8000"
+
+  payments:
+    build: .
+    command: python -m services.payment_worker
+    environment: *service-env
+    depends_on:
+      api:
+        condition: service_healthy
+
+  order-status:
+    build: .
+    command: python -m services.order_status_worker
+    environment: *service-env
+    depends_on:
+      api:
+        condition: service_healthy
+
+  tests:
+    build: .
+    profiles: ["test"]
+    environment:
+      <<: *service-env
+      API_BASE_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+      payments:
+        condition: service_started
+      order-status:
+        condition: service_started
+    command: pytest -n auto
+    volumes:
+      - ./allure-results:/workspace/allure-results
+
+volumes:
+  postgres-data:

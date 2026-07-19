@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/schemas/payment-authorized.json",
+  "title": "PaymentAuthorized v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["event_id", "event_type", "correlation_id", "occurred_at", "version", "data"],
+  "properties": {
+    "event_id": { "type": "string", "format": "uuid" },
+    "event_type": { "const": "PaymentAuthorized" },
+    "correlation_id": { "type": "string", "format": "uuid" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "version": { "const": 1 },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["order_id", "amount", "currency"],
+      "properties": {
+        "order_id": { "type": "string", "format": "uuid" },
+        "amount": { "type": "number", "exclusiveMinimum": 0 },
+        "currency": { "enum": ["RUB", "USD"] }
+      }
+    }
+  }
+}
+

@@ -29,7 +29,7 @@ jobs:
 
       - name: Upload Allure results on every run
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: allure-results
           path: allure-results
@@ -37,7 +37,7 @@ jobs:
 
       - name: Upload container diagnostics on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: container-logs
           path: container-logs.txt

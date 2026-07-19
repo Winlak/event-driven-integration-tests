@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 from collections.abc import Callable
+from pathlib import Path
 from typing import Any
 
 from confluent_kafka import Consumer, KafkaError, Message
@@ -14,6 +15,7 @@ from app.settings import settings
 logger = logging.getLogger(__name__)
 
 MessageHandler = Callable[[str, dict[str, Any]], None]
+READY_FILE = Path("/tmp/consumer-ready")
 
 
 def run_consumer(group_id: str, topics: list[str], handler: MessageHandler) -> None:
@@ -25,9 +27,13 @@ def run_consumer(group_id: str, topics: list[str], handler: MessageHandler) -> N
             "enable.auto.commit": False,
         }
     )
+    READY_FILE.unlink(missing_ok=True)
     consumer.subscribe(topics)
-    logger.info("consumer started", extra={"group_id": group_id, "topics": topics})
     try:
+        while not consumer.assignment():
+            consumer.poll(0.5)
+        READY_FILE.touch()
+        logger.info("consumer ready", extra={"group_id": group_id, "topics": topics})
         while True:
             message = consumer.poll(1.0)
             if message is None:
@@ -40,6 +46,7 @@ def run_consumer(group_id: str, topics: list[str], handler: MessageHandler) -> N
             _handle_message(message, handler)
             consumer.commit(message=message, asynchronous=False)
     finally:
+        READY_FILE.unlink(missing_ok=True)
         consumer.close()
 
 

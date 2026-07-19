@@ -21,7 +21,7 @@ jobs:
         run: docker compose run --rm --no-deps tests mypy app services tests
 
       - name: Run integration tests
-        run: docker compose run --rm tests pytest -n auto
+        run: docker compose run --rm --no-deps tests pytest -n auto
 
       - name: Collect container diagnostics on failure
         if: failure()
